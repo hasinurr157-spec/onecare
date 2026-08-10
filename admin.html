@@ -1,23 +1,1172 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneCare Admin</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#f4f8f9;color:#143747}header{background:white;border-bottom:1px solid #dce8eb;position:sticky;top:0}.bar,main{max-width:1050px;margin:auto}.bar{padding:15px 18px;display:flex;justify-content:space-between}.brand{font-size:21px;font-weight:900}.brand span{color:#0d9c83}.tag{font-size:11px;font-weight:800;background:#e8f7f3;color:#087964;padding:7px 10px;border-radius:20px}main{padding:20px 18px}.hero{display:flex;justify-content:space-between;align-items:end}.hero h1{margin:0 0 5px}.muted{color:#71848c;font-size:13px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.stat,.card{background:#fff;border:1px solid #dce8eb;border-radius:15px}.stat{padding:15px}.stat b{display:block;font-size:25px;margin-top:4px}.tabs{display:flex;gap:8px;overflow:auto}.tab,.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:800}.tab{background:#fff;border:1px solid #d4e2e5}.tab.active{background:#143747;color:#fff}.list{display:grid;gap:12px;margin-top:12px}.card{padding:17px}.row{display:flex;justify-content:space-between;gap:12px}.code{font-weight:900}.status{font-size:11px;font-weight:900;padding:6px 9px;border-radius:20px;background:#fff3d7;color:#956000}.status.assigned{background:#e8f1ff;color:#285d9a}.status.completed{background:#e5f8ef;color:#087c59}.status.cancelled{background:#ffe8e8;color:#a42c2c}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.btn{background:#0d9c83;color:#fff;cursor:pointer}.btn.light{background:#eef5f6;color:#143747}.btn.alt{background:#143747}.empty{text-align:center;padding:35px;color:#71848c}.modal{position:fixed;inset:0;background:#0007;display:none;align-items:end;justify-content:center}.sheet{background:#fff;width:min(620px,100%);border-radius:22px 22px 0 0;padding:20px;max-height:88vh;overflow:auto}.provider{border:1px solid #dce8eb;border-radius:12px;padding:12px;margin:8px 0;display:flex;justify-content:space-between}.close{float:right;border:0;border-radius:50%;width:34px;height:34px}@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.hero{align-items:start}.hero h1{font-size:23px}}
-</style></head><body>
-<header><div class="bar"><div class="brand">✚ One<span>Care</span></div><div class="tag">ADMIN DASHBOARD</div></div></header>
-<main><div class="hero"><div><h1>Booking Management</h1><div class="muted">Manage requests and assign providers.</div></div><button class="btn light" onclick="load()">↻ Refresh</button></div>
-<div class="stats"><div class="stat"><span class="muted">New</span><b id="n">—</b></div><div class="stat"><span class="muted">Assigned</span><b id="a">—</b></div><div class="stat"><span class="muted">Completed</span><b id="c">—</b></div><div class="stat"><span class="muted">Total</span><b id="t">—</b></div></div>
-<div class="tabs"><button class="tab active" onclick="flt('all',this)">All</button><button class="tab" onclick="flt('pending',this)">New</button><button class="tab" onclick="flt('assigned',this)">Assigned</button><button class="tab" onclick="flt('completed',this)">Completed</button><button class="tab" onclick="flt('cancelled',this)">Cancelled</button></div>
-<div id="list" class="list"><div class="empty">Loading…</div></div></main>
-<div id="modal" class="modal"><div class="sheet"><button class="close" onclick="closeM()">×</button><h2>Assign Provider</h2><div id="sub" class="muted"></div><div id="ps"></div></div></div>
-<script>
-const URL="https://teniaaezzpeifroccjcb.supabase.co",KEY="sb_publishable_ObEti6VOUZf1AbqfTDgP6w_OhYDCv4N";let data=[],filter="all",req=null;
-const api=(p,o={})=>fetch(URL+"/rest/v1/"+p,{...o,headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",...(o.headers||{})}});
-const esc=x=>String(x??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-async function load(){let r=await api("service_requests?select=*&order=created_at.desc");if(!r.ok){list.innerHTML='<div class="empty">Could not load bookings. RLS/auth policy needs checking.</div>';return}data=await r.json();n.textContent=data.filter(x=>(x.status||"pending")=="pending").length;a.textContent=data.filter(x=>x.status=="assigned").length;c.textContent=data.filter(x=>x.status=="completed").length;t.textContent=data.length;render()}
-function flt(x,b){filter=x;document.querySelectorAll(".tab").forEach(q=>q.classList.remove("active"));b.classList.add("active");render()}
-function render(){let arr=filter=="all"?data:data.filter(x=>(x.status||"pending")==filter);if(!arr.length){list.innerHTML='<div class="empty">No bookings here.</div>';return}list.innerHTML=arr.map(x=>{let s=x.status||"pending";return `<div class="card"><div class="row"><div><div class="code">${esc(x.request_code||x.id.slice(0,8))}</div><div class="muted">${esc(x.patient_name)} · ${esc(x.phone)}</div></div><span class="status ${s}">${s.toUpperCase()}</span></div><p class="muted">📅 ${esc(x.appointment_date||"—")} · ${esc(x.appointment_time||"—")} · 💰 ₹${esc(x.total_amount||0)}</p><div class="muted">📍 ${esc(x.address||"—")}</div><div class="actions">${s=="pending"?`<button class="btn" onclick="assignOpen('${x.id}')">Assign Provider</button>`:""}<button class="btn light" onclick="details('${x.id}')">View Details</button>${x.phone?`<a class="btn alt" href="tel:${esc(x.phone)}">Call</a>`:""}${s=="assigned"?`<button class="btn" onclick="status('${x.id}','completed')">Completed</button>`:""}${s!="completed"&&s!="cancelled"?`<button class="btn light" onclick="status('${x.id}','cancelled')">Cancel</button>`:""}</div></div>`}).join("")}
-function details(id){let x=data.find(q=>q.id==id);alert(`Request: ${x.request_code||x.id}\nPatient: ${x.patient_name}\nPhone: ${x.phone}\nAddress: ${x.address}\nDate: ${x.appointment_date}\nTime: ${x.appointment_time}\nTotal: ₹${x.total_amount}\nNotes: ${x.notes||"—"}`)}
-async function assignOpen(id){req=id;let x=data.find(q=>q.id==id);modal.style.display="flex";sub.textContent=(x.request_code||"Request")+" · "+x.patient_name;let r=await api("providers?select=*&active=eq.true&order=provider_type.asc,name.asc");let p=r.ok?await r.json():[];ps.innerHTML=p.length?p.map(q=>`<div class="provider"><div><b>${esc(q.name)}</b><small>${esc(q.provider_type)} · ${esc(q.city||"")}<br>${esc((q.specialties||[]).join(", "))}</small></div><button class="btn" onclick="assign('${q.id}')">Assign</button></div>`).join(""):'<div class="empty">No active providers.</div>'}
-async function assign(pid){let r=await api(`service_requests?id=eq.${req}`,{method:"PATCH",body:JSON.stringify({provider_id:pid,status:"assigned",assigned_at:new Date().toISOString(),updated_at:new Date().toISOString()})});if(!r.ok){alert("Assignment failed. Check RLS.");return}await api("assignments",{method:"POST",body:JSON.stringify({request_id:req,provider_id:pid,status:"pending"})});closeM();load()}
-async function status(id,s){let r=await api(`service_requests?id=eq.${id}`,{method:"PATCH",body:JSON.stringify({status:s,updated_at:new Date().toISOString()})});if(!r.ok){alert("Status update failed. Check RLS.");return}load()}
-function closeM(){modal.style.display="none"} load();
-</script></body></html>
+<!doctype html>
+
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OneCare Admin</title><style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:#f4f8f9;color:#143747}
+header{background:white;border-bottom:1px solid #dce8eb;position:sticky;top:0;z-index:10}
+.bar,main{max-width:1050px;margin:auto}
+.bar{padding:15px 18px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:21px;font-weight:900}
+.brand span{color:#0d9c83}
+.tag{font-size:11px;font-weight:800;background:#e8f7f3;color:#087964;padding:7px 10px;border-radius:20px}
+main{padding:20px 18px}
+
+.hero{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.hero h1{margin:0 0 5px}
+.muted{color:#71848c;font-size:13px}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.stat,.card{background:#fff;border:1px solid #dce8eb;border-radius:15px}
+.stat{padding:15px}
+.stat b{display:block;font-size:25px;margin-top:4px}
+
+.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:15px}
+.tab,.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:800}
+.tab{background:#fff;border:1px solid #d4e2e5;cursor:pointer;white-space:nowrap}
+.tab.active{background:#143747;color:#fff}
+
+.list{display:grid;gap:12px;margin-top:12px}
+.card{padding:17px}
+.row{display:flex;justify-content:space-between;gap:12px}
+.code{font-weight:900}
+
+.status{font-size:11px;font-weight:900;padding:6px 9px;border-radius:20px;background:#fff3d7;color:#956000}
+.status.assigned{background:#e8f1ff;color:#285d9a}
+.status.completed{background:#e5f8ef;color:#087c59}
+.status.cancelled{background:#ffe8e8;color:#a42c2c}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{background:#0d9c83;color:#fff;cursor:pointer}
+.btn.light{background:#eef5f6;color:#143747}
+.btn.alt{background:#143747}
+.btn.danger{background:#b83b3b}
+
+.empty{text-align:center;padding:35px;color:#71848c}
+
+/* Provider Management */
+.provider-tools{
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:10px;
+margin:22px 0 12px;
+}
+
+.provider-list{
+display:grid;
+gap:12px;
+}
+
+.provider-card{
+background:#fff;
+border:1px solid #dce8eb;
+border-radius:15px;
+padding:16px;
+}
+
+.provider-meta{
+display:flex;
+justify-content:space-between;
+gap:12px;
+align-items:flex-start;
+}
+
+.provider-name{
+font-size:17px;
+font-weight:900;
+}
+
+.provider-type{
+display:inline-block;
+margin-top:5px;
+font-size:11px;
+font-weight:900;
+padding:5px 8px;
+border-radius:15px;
+background:#e8f7f3;
+color:#087964;
+}
+
+.provider-info{
+margin-top:10px;
+font-size:13px;
+color:#71848c;
+line-height:1.7;
+}
+
+.provider-actions{
+display:flex;
+gap:8px;
+margin-top:12px;
+flex-wrap:wrap;
+}
+
+.active-badge{
+font-size:11px;
+font-weight:900;
+padding:6px 9px;
+border-radius:20px;
+background:#e5f8ef;
+color:#087c59;
+}
+
+.inactive-badge{
+font-size:11px;
+font-weight:900;
+padding:6px 9px;
+border-radius:20px;
+background:#ffe8e8;
+color:#a42c2c;
+}
+
+/* Modal */
+.modal{
+position:fixed;
+inset:0;
+background:#0007;
+display:none;
+align-items:end;
+justify-content:center;
+z-index:50;
+}
+
+.sheet{
+background:#fff;
+width:min(620px,100%);
+border-radius:22px 22px 0 0;
+padding:20px;
+max-height:90vh;
+overflow:auto;
+}
+
+.close{
+float:right;
+border:0;
+border-radius:50%;
+width:34px;
+height:34px;
+font-size:20px;
+cursor:pointer;
+}
+
+.form-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+margin-top:15px;
+}
+
+.field{
+display:flex;
+flex-direction:column;
+gap:6px;
+}
+
+.field.full{
+grid-column:1/-1;
+}
+
+.field label{
+font-size:12px;
+font-weight:900;
+}
+
+.field input,
+.field select{
+width:100%;
+padding:11px;
+border:1px solid #d4e2e5;
+border-radius:10px;
+font:inherit;
+outline:none;
+background:white;
+}
+
+.field input:focus,
+.field select:focus{
+border-color:#0d9c83;
+}
+
+.check-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:8px;
+margin-top:5px;
+}
+
+.check-item{
+display:flex;
+align-items:center;
+gap:7px;
+background:#f4f8f9;
+padding:9px;
+border-radius:9px;
+font-size:12px;
+}
+
+.form-actions{
+display:flex;
+gap:10px;
+margin-top:18px;
+}
+
+.hidden{
+display:none;
+}
+
+.toggle-row{
+display:flex;
+align-items:center;
+justify-content:space-between;
+padding:11px;
+background:#f4f8f9;
+border-radius:10px;
+}
+
+.search{
+margin-bottom:12px;
+}
+
+.search input{
+width:100%;
+padding:11px;
+border:1px solid #d4e2e5;
+border-radius:10px;
+font:inherit;
+}
+
+@media(max-width:700px){
+.stats{grid-template-columns:1fr 1fr}
+.hero{align-items:start;flex-direction:column}
+.hero h1{font-size:23px}
+.form-grid{grid-template-columns:1fr}
+.field.full{grid-column:auto}
+.check-grid{grid-template-columns:1fr}
+.provider-meta{flex-direction:column}
+}
+</style></head><body><header>
+<div class="bar">
+<div class="brand">✚ One<span>Care</span></div>
+<div class="tag">ADMIN DASHBOARD</div>
+</div>
+</header><main><div class="hero">
+<div>
+<h1>Booking Management</h1>
+<div class="muted">Manage requests and assign providers.</div>
+</div><div class="actions">
+<button class="btn light" onclick="load()">↻ Refresh</button>
+<button class="btn" onclick="openProviderForm()">＋ Add Provider</button>
+</div>
+</div><div class="stats">
+<div class="stat"><span class="muted">New</span><b id="n">—</b></div>
+<div class="stat"><span class="muted">Assigned</span><b id="a">—</b></div>
+<div class="stat"><span class="muted">Completed</span><b id="c">—</b></div>
+<div class="stat"><span class="muted">Total</span><b id="t">—</b></div>
+</div><div class="tabs">
+<button class="tab active" onclick="flt('all',this)">All</button>
+<button class="tab" onclick="flt('pending',this)">New</button>
+<button class="tab" onclick="flt('assigned',this)">Assigned</button>
+<button class="tab" onclick="flt('completed',this)">Completed</button>
+<button class="tab" onclick="flt('cancelled',this)">Cancelled</button>
+</div><div id="list" class="list">
+<div class="empty">Loading…</div>
+</div><hr style="border:0;border-top:1px solid #dce8eb;margin:30px 0 20px"><div class="provider-tools">
+<div>
+<h2 style="margin:0 0 4px">Provider Management</h2>
+<div class="muted">Manage nurses, doctors and other service providers.</div>
+</div>
+</div><div class="search">
+<input id="providerSearch" placeholder="Search provider by name, phone or city..." oninput="renderProviders()">
+</div><div id="providerList" class="provider-list">
+<div class="empty">Loading providers…</div>
+</div></main><!-- ASSIGN PROVIDER MODAL --><div id="modal" class="modal">
+<div class="sheet"><button class="close" onclick="closeM()">×</button>
+
+<h2>Assign Provider</h2>
+<div id="sub" class="muted"></div><div id="ps"></div></div>
+</div><!-- ADD PROVIDER MODAL --><div id="providerModal" class="modal"><div class="sheet"><button class="close" onclick="closeProviderForm()">×</button>
+
+<h2 id="providerFormTitle">Add Provider</h2>
+<div class="muted">Add a healthcare service provider.</div><div class="form-grid"><div class="field full">
+<label>Provider Name *</label>
+<input id="pName" placeholder="e.g. Rahul Sharma">
+</div><div class="field">
+<label>Provider Type *</label><select id="pType" onchange="updateProviderOptions()">
+<option value="">Select type</option>
+<option value="nurse">Nurse</option>
+<option value="doctor">Doctor</option>
+<option value="laboratory">Laboratory</option>
+<option value="pharmacy">Pharmacy</option>
+<option value="equipment">Equipment Provider</option>
+</select></div><div class="field">
+<label>Phone Number *</label>
+<input id="pPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
+</div><div class="field">
+<label>City</label>
+<input id="pCity" placeholder="e.g. Guwahati">
+</div><div class="field">
+<label>Service Area</label>
+<input id="pArea" placeholder="e.g. Guwahati City">
+</div><div class="field full">
+<label>Specialties</label>
+<div id="specialties" class="check-grid"></div>
+</div><div class="field full">
+<label>Services</label>
+<div id="services" class="check-grid"></div>
+</div><div class="field full">
+<label>Status</label><div class="toggle-row">
+<span>Provider is active</span>
+<input id="pActive" type="checkbox" checked>
+</div></div></div><div class="form-actions">
+<button class="btn light" onclick="closeProviderForm()">Cancel</button>
+<button class="btn" onclick="saveProvider()">Save Provider</button>
+</div></div>
+</div><script>
+
+const URL="https://teniaaezzpeifroccjcb.supabase.co";
+const KEY="sb_publishable_ObEti6VOUZf1AbqfTDgP6w_OhYDCv4N";
+
+let data=[];
+let providers=[];
+let filter="all";
+let req=null;
+let editingProvider=null;
+
+const api=(p,o={})=>fetch(
+URL+"/rest/v1/"+p,
+{
+...o,
+headers:{
+apikey:KEY,
+Authorization:"Bearer "+KEY,
+"Content-Type":"application/json",
+...(o.headers||{})
+}
+}
+);
+
+const esc=x=>String(x??"").replace(
+/[&<>"']/g,
+m=>({
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#39;"
+}[m])
+);
+
+
+/* =========================
+   BOOKINGS
+========================= */
+
+async function load(){
+
+let r=await api("service_requests?select=*&order=created_at.desc");
+
+if(!r.ok){
+document.getElementById("list").innerHTML=
+'<div class="empty">Could not load bookings. RLS/auth policy needs checking.</div>';
+return;
+}
+
+data=await r.json();
+
+document.getElementById("n").textContent=
+data.filter(x=>(x.status||"pending")=="pending").length;
+
+document.getElementById("a").textContent=
+data.filter(x=>x.status=="assigned").length;
+
+document.getElementById("c").textContent=
+data.filter(x=>x.status=="completed").length;
+
+document.getElementById("t").textContent=data.length;
+
+render();
+
+loadProviders();
+}
+
+
+function flt(x,b){
+
+filter=x;
+
+document.querySelectorAll(".tab")
+.forEach(q=>q.classList.remove("active"));
+
+b.classList.add("active");
+
+render();
+}
+
+
+function render(){
+
+let arr=
+filter=="all"
+?data
+:data.filter(x=>(x.status||"pending")==filter);
+
+if(!arr.length){
+
+document.getElementById("list").innerHTML=
+'<div class="empty">No bookings here.</div>';
+
+return;
+}
+
+document.getElementById("list").innerHTML=
+
+arr.map(x=>{
+
+let s=x.status||"pending";
+
+return `
+
+<div class="card">
+
+<div class="row">
+
+<div>
+<div class="code">${esc(x.request_code||x.id.slice(0,8))}</div>
+
+<div class="muted">
+${esc(x.patient_name)} · ${esc(x.phone)}
+</div>
+
+</div>
+
+<span class="status ${s}">
+${s.toUpperCase()}
+</span>
+
+</div>
+
+<p class="muted">
+📅 ${esc(x.appointment_date||"—")}
+· ${esc(x.appointment_time||"—")}
+· 💰 ₹${esc(x.total_amount||0)}
+</p>
+
+<div class="muted">
+📍 ${esc(x.address||"—")}
+</div>
+
+<div class="actions">
+
+${s=="pending"
+?`<button class="btn" onclick="assignOpen('${x.id}')">
+Assign Provider
+</button>`
+:""}
+
+<button class="btn light" onclick="details('${x.id}')">
+View Details
+</button>
+
+${x.phone
+?`<a class="btn alt" href="tel:${esc(x.phone)}">Call</a>`
+:""}
+
+${s=="assigned"
+?`<button class="btn" onclick="status('${x.id}','completed')">
+Completed
+</button>`
+:""}
+
+${s!="completed"&&s!="cancelled"
+?`<button class="btn light" onclick="status('${x.id}','cancelled')">
+Cancel
+</button>`
+:""}
+
+</div>
+
+</div>
+
+`;
+
+}).join("");
+
+}
+
+
+function details(id){
+
+let x=data.find(q=>q.id==id);
+
+alert(
+`Request: ${x.request_code||x.id}
+Patient: ${x.patient_name}
+Phone: ${x.phone}
+Address: ${x.address}
+Date: ${x.appointment_date}
+Time: ${x.appointment_time}
+Total: ₹${x.total_amount}
+Notes: ${x.notes||"—"}`
+);
+
+}
+
+
+/* =========================
+   ASSIGN PROVIDER
+========================= */
+
+async function assignOpen(id){
+
+req=id;
+
+let x=data.find(q=>q.id==id);
+
+document.getElementById("modal").style.display="flex";
+
+document.getElementById("sub").textContent=
+(x.request_code||"Request")+" · "+x.patient_name;
+
+
+/* IMPORTANT:
+   use is_active, NOT active
+*/
+
+let r=await api(
+"providers?select=*&is_active=eq.true&order=provider_type.asc,name.asc"
+);
+
+let p=r.ok?await r.json():[];
+
+document.getElementById("ps").innerHTML=
+
+p.length
+
+?p.map(q=>`
+
+<div class="provider">
+
+<div>
+
+<b>${esc(q.name)}</b>
+
+<small style="display:block;color:#71848c;margin-top:4px">
+${esc(q.provider_type)}
+· ${esc(q.city||"")}
+<br>
+${esc((q.specialties||[]).join(", "))}
+</small>
+
+</div>
+
+<button class="btn" onclick="assign('${q.id}')">
+Assign
+</button>
+
+</div>
+
+`).join("")
+
+:'<div class="empty">No active providers.</div>';
+
+}
+
+
+async function assign(pid){
+
+let r=await api(
+`service_requests?id=eq.${req}`,
+{
+method:"PATCH",
+body:JSON.stringify({
+provider_id:pid,
+status:"assigned",
+assigned_at:new Date().toISOString(),
+updated_at:new Date().toISOString()
+})
+}
+);
+
+if(!r.ok){
+
+alert("Assignment failed. Check RLS.");
+return;
+
+}
+
+
+/* Create assignment record if table exists */
+
+let ar=await api(
+"assignments",
+{
+method:"POST",
+body:JSON.stringify({
+request_id:req,
+provider_id:pid,
+status:"pending"
+})
+}
+);
+
+if(!ar.ok){
+
+console.log("Assignment record could not be created.");
+
+}
+
+closeM();
+
+load();
+
+}
+
+
+async function status(id,s){
+
+let r=await api(
+`service_requests?id=eq.${id}`,
+{
+method:"PATCH",
+body:JSON.stringify({
+status:s,
+updated_at:new Date().toISOString()
+})
+}
+);
+
+if(!r.ok){
+
+alert("Status update failed. Check RLS.");
+return;
+
+}
+
+load();
+
+}
+
+
+function closeM(){
+
+document.getElementById("modal").style.display="none";
+
+}
+
+
+/* =========================
+   PROVIDER MANAGEMENT
+========================= */
+
+async function loadProviders(){
+
+let r=await api(
+"providers?select=*&order=created_at.desc"
+);
+
+if(!r.ok){
+
+document.getElementById("providerList").innerHTML=
+'<div class="empty">Could not load providers. Check RLS.</div>';
+
+return;
+}
+
+providers=await r.json();
+
+renderProviders();
+
+}
+
+
+function renderProviders(){
+
+let search=
+(document.getElementById("providerSearch").value||"")
+.toLowerCase()
+.trim();
+
+let arr=providers.filter(p=>{
+
+let text=
+`${p.name||""} ${p.phone||""} ${p.city||""} ${p.provider_type||""}`
+.toLowerCase();
+
+return text.includes(search);
+
+});
+
+
+if(!arr.length){
+
+document.getElementById("providerList").innerHTML=
+'<div class="empty">No providers found.</div>';
+
+return;
+
+}
+
+
+document.getElementById("providerList").innerHTML=
+
+arr.map(p=>`
+
+<div class="provider-card">
+
+<div class="provider-meta">
+
+<div>
+
+<div class="provider-name">
+${esc(p.name)}
+</div>
+
+<span class="provider-type">
+${esc(p.provider_type)}
+</span>
+
+</div>
+
+<div>
+${
+p.is_active
+?'<span class="active-badge">ACTIVE</span>'
+:'<span class="inactive-badge">INACTIVE</span>'
+}
+</div>
+
+</div>
+
+<div class="provider-info">
+
+📞 ${esc(p.phone||"—")}
+<br>
+
+📍 ${esc(p.city||"—")}
+${p.service_area?" · "+esc(p.service_area):""}
+
+<br>
+
+🏷️ ${
+esc((p.specialties||[]).join(", ")||"No specialties")
+}
+
+<br>
+
+🛠️ ${
+esc((p.services||[]).join(", ")||"No services")
+}
+
+</div>
+
+<div class="provider-actions">
+
+<button class="btn light"
+onclick="editProvider('${p.id}')">
+Edit
+</button>
+
+<button class="btn"
+onclick="toggleProvider('${p.id}',${p.is_active})">
+${p.is_active?"Deactivate":"Activate"}
+</button>
+
+</div>
+
+</div>
+
+`).join("");
+
+}
+
+
+/* =========================
+   PROVIDER FORM OPTIONS
+========================= */
+
+const providerOptions={
+
+nurse:{
+specialties:[
+"General Nursing",
+"Catheterization",
+"Wound Care",
+"Elderly Care",
+"Post-operative Care",
+"Bedridden Patient Care"
+],
+services:[
+"Catheterization",
+"IV Fluid",
+"Vitals Monitoring",
+"Injection",
+"Wound Dressing",
+"Elderly Care",
+"Post-operative Care",
+"Bedridden Patient Care"
+]
+},
+
+doctor:{
+specialties:[
+"General Physician",
+"Medicine",
+"Paediatrics",
+"Dermatology",
+"Geriatrics"
+],
+services:[
+"Home Consultation",
+"General Consultation",
+"Follow-up Consultation"
+]
+},
+
+laboratory:{
+specialties:[
+"Pathology",
+"Diagnostic Testing"
+],
+services:[
+"Blood Test",
+"Urine Test",
+"Blood Sugar",
+"CBC",
+"Lipid Profile",
+"Sample Collection",
+"Diagnostic Tests"
+]
+},
+
+pharmacy:{
+specialties:[
+"Retail Pharmacy",
+"Home Delivery"
+],
+services:[
+"Medicine Delivery",
+"Prescription Medicine",
+"OTC Medicine",
+"Home Delivery"
+]
+},
+
+equipment:{
+specialties:[
+"Medical Equipment",
+"Respiratory Equipment",
+"Mobility Equipment"
+],
+services:[
+"Oxygen Cylinder",
+"Oxygen Concentrator",
+"Hospital Bed",
+"Wheelchair",
+"Walker",
+"Nebulizer",
+"Other Medical Equipment"
+]
+}
+
+};
+
+
+function updateProviderOptions(){
+
+let type=document.getElementById("pType").value;
+
+let data=providerOptions[type];
+
+let sp=document.getElementById("specialties");
+let sv=document.getElementById("services");
+
+sp.innerHTML="";
+sv.innerHTML="";
+
+if(!data)return;
+
+sp.innerHTML=data.specialties.map(x=>`
+
+<label class="check-item">
+<input type="checkbox" name="specialty" value="${esc(x)}">
+${esc(x)}
+</label>
+
+`).join("");
+
+sv.innerHTML=data.services.map(x=>`
+
+<label class="check-item">
+<input type="checkbox" name="service" value="${esc(x)}">
+${esc(x)}
+</label>
+
+`).join("");
+
+}
+
+
+/* =========================
+   OPEN ADD FORM
+========================= */
+
+function openProviderForm(){
+
+editingProvider=null;
+
+document.getElementById("providerFormTitle").textContent=
+"Add Provider";
+
+clearProviderForm();
+
+document.getElementById("providerModal").style.display="flex";
+
+}
+
+
+/* =========================
+   CLEAR FORM
+========================= */
+
+function clearProviderForm(){
+
+document.getElementById("pName").value="";
+document.getElementById("pPhone").value="";
+document.getElementById("pCity").value="";
+document.getElementById("pArea").value="";
+document.getElementById("pType").value="";
+document.getElementById("pActive").checked=true;
+
+document.getElementById("specialties").innerHTML="";
+document.getElementById("services").innerHTML="";
+
+}
+
+
+/* =========================
+   SAVE PROVIDER
+========================= */
+
+async function saveProvider(){
+
+let name=
+document.getElementById("pName").value.trim();
+
+let type=
+document.getElementById("pType").value;
+
+let phone=
+document.getElementById("pPhone").value.trim();
+
+let city=
+document.getElementById("pCity").value.trim();
+
+let area=
+document.getElementById("pArea").value.trim();
+
+let active=
+document.getElementById("pActive").checked;
+
+
+if(!name){
+
+alert("Please enter provider name.");
+
+return;
+
+}
+
+if(!type){
+
+alert("Please select provider type.");
+
+return;
+
+}
+
+if(!/^[0-9]{10}$/.test(phone)){
+
+alert("Please enter a valid 10-digit phone number.");
+
+return;
+
+}
+
+
+let specialties=
+[...document.querySelectorAll('input[name="specialty"]:checked')]
+.map(x=>x.value);
+
+let services=
+[...document.querySelectorAll('input[name="service"]:checked')]
+.map(x=>x.value);
+
+
+let payload={
+name:name,
+provider_type:type,
+phone:phone,
+city:city||null,
+service_area:area||null,
+specialties:specialties,
+services:services,
+is_active:active
+};
+
+
+let r;
+
+if(editingProvider){
+
+r=await api(
+`providers?id=eq.${editingProvider}`,
+{
+method:"PATCH",
+body:JSON.stringify({
+...payload,
+updated_at:new Date().toISOString()
+})
+}
+);
+
+}else{
+
+r=await api(
+"providers",
+{
+method:"POST",
+body:JSON.stringify(payload),
+headers:{
+Prefer:"return=minimal"
+}
+}
+);
+
+}
+
+
+if(!r.ok){
+
+let msg=await r.text();
+
+alert(
+"Provider save failed.\n\n"+
+msg
+);
+
+return;
+
+}
+
+
+alert(
+editingProvider
+?"Provider updated successfully."
+:"Provider added successfully."
+);
+
+closeProviderForm();
+
+await loadProviders();
+
+}
+
+
+/* =========================
+   EDIT PROVIDER
+========================= */
+
+function editProvider(id){
+
+let p=providers.find(x=>x.id==id);
+
+if(!p)return;
+
+editingProvider=id;
+
+document.getElementById("providerFormTitle").textContent=
+"Edit Provider";
+
+document.getElementById("pName").value=p.name||"";
+document.getElementById("pPhone").value=p.phone||"";
+document.getElementById("pCity").value=p.city||"";
+document.getElementById("pArea").value=p.service_area||"";
+document.getElementById("pType").value=p.provider_type||"";
+document.getElementById("pActive").checked=!!p.is_active;
+
+updateProviderOptions();
+
+setTimeout(()=>{
+
+document.querySelectorAll('input[name="specialty"]')
+.forEach(x=>{
+x.checked=(p.specialties||[]).includes(x.value);
+});
+
+document.querySelectorAll('input[name="service"]')
+.forEach(x=>{
+x.checked=(p.services||[]).includes(x.value);
+});
+
+},50);
+
+document.getElementById("providerModal").style.display="flex";
+
+}
+
+
+/* =========================
+   ACTIVE / INACTIVE
+========================= */
+
+async function toggleProvider(id,current){
+
+let r=await api(
+`providers?id=eq.${id}`,
+{
+method:"PATCH",
+body:JSON.stringify({
+is_active:!current,
+updated_at:new Date().toISOString()
+})
+}
+);
+
+if(!r.ok){
+
+alert("Could not update provider status.");
+
+return;
+
+}
+
+await loadProviders();
+
+}
+
+
+/* =========================
+   CLOSE PROVIDER FORM
+========================= */
+
+function closeProviderForm(){
+
+document.getElementById("providerModal").style.display="none";
+
+editingProvider=null;
+
+}
+
+
+/* =========================
+   START
+========================= */
+
+load();
+
+</script></body>
+</html>
